@@ -19,6 +19,23 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Embed IBM Plex Sans Arabic font
+        run: |
+          set -euo pipefail
+          npm pack @fontsource/ibm-plex-sans-arabic@5 --silent
+          mkdir -p "$RUNNER_TEMP/font"
+          tar -xzf fontsource-ibm-plex-sans-arabic-*.tgz -C "$RUNNER_TEMP/font"
+          out=app/src/main/assets/fonts.css
+          : > "$out"
+          for weight in 400 500 600 700; do
+            for subset in latin arabic; do
+              file="$RUNNER_TEMP/font/package/files/ibm-plex-sans-arabic-$subset-$weight-normal.woff2"
+              test -s "$file"
+              range='U+0000-00FF,U+2000-206F'
+              if [ "$subset" = arabic ]; then range='U+0600-06FF,U+0750-077F,U+200C-200F,U+FB50-FDFF,U+FE70-FEFF'; fi
+              printf "@font-face{font-family:'Plex';font-weight:%s;unicode-range:%s;src:url(data:font/woff2;base64,%s) format('woff2')}\n" "$weight" "$range" "$(base64 -w0 "$file")" >> "$out"
+            done
+          done
       - run: gradle assembleDebug --no-daemon --stacktrace
       - uses: actions/upload-artifact@v4
         with:

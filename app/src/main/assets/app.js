@@ -8,6 +8,7 @@ cam:'<path d="M3 8h4l2-3h6l2 3h4v12H3z"/><circle cx="12" cy="13" r="4"/>',mic:'<
 phone:'<path d="M5 3h4l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z"/>',
 back:'<path d="m9 5 7 7-7 7"/>',bell:'<path d="M6 17V11a6 6 0 0 1 12 0v6l2 2H4zM10 21h4"/>',user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
 drop:'<path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"/>',disc:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/>',
+home:'<path d="M3 11 12 3l9 8M5 10v10h5v-6h4v6h5V10"/>',
 bat:'<path d="M3 8h18v11H3zM7 8V5h3v3M14 8V5h3v3M7 13h3M14 13h3M15.5 11.5v3"/>'};
 const ic=n=>`<svg aria-hidden="true" viewBox="0 0 24 24">${P[n]}</svg>`;
 const G='var(--g)',RED='var(--red)',AMB='var(--amb)',BLUE='var(--blue)';
@@ -78,10 +79,15 @@ function checkReminders(){
 let stack=[{s:'login'}],form={},acts=[];
 const act=f=>`data-a="${acts.push(f)-1}"`;
 const btn=(t,i,f,c,o)=>`<button type="button" class="btn${o?' o':''}" style="--c:${c||G}" ${act(f)}>${ic(i)}<span>${t}</span></button>`;
-const tile=(t,i,f,c,on)=>`<button type="button" class="tile" style="--c:${c||G}" ${on===undefined?'':`aria-pressed="${on}"`} ${act(f)}>${ic(i)}<span>${t}</span></button>`;
+const SOFT={'var(--g)':'var(--g-s)','var(--blue)':'var(--blue-s)','var(--amb)':'var(--amb-s)','var(--red)':'var(--red-s)'};
+const tone=c=>`--c:${c};--s:${SOFT[c]||'#EEF0EB'}`;
+const ico=(i,c)=>`<span class="ico" style="${tone(c||G)}">${ic(i)}</span>`;
+const tile=(t,i,f,c,on)=>`<button type="button" class="tile" style="${tone(c||G)}" ${on===undefined?'':`aria-pressed="${on}"`} ${act(f)}>${ico(i,c||G)}<span>${t}</span></button>`;
 const grid=(x,n)=>`<div class="grid" style="--n:${n||2}">${x}</div>`;
-const row=(i,a,b,c,tag)=>`<div class="row" style="--c:${c||G}">${ic(i)}<div><b>${a}</b><small>${b||''}</small></div>${tag?`<span class="tag" style="--c:${c||G}">${tag}</span>`:''}</div>`;
+const row=(i,a,b,c,tag,pct)=>`<div class="row">${ico(i,c||G)}<div class="t"><b>${a}</b>${b?`<small>${b}</small>`:''}${pct===undefined?'':`<div class="bar" style="${tone(c)}"><i style="width:${pct}%"></i></div>`}</div>${tag?`<span class="tag" style="${tone(c||G)}">${tag}</span>`:''}</div>`;
 const card=x=>`<div class="card">${x}</div>`;
+const list=x=>x?`<div class="list">${x}</div>`:'';
+const item=(x,f)=>`<button type="button" ${act(f)}>${x}</button>`;
 const link=(x,f)=>`<button type="button" class="card" ${act(f)}>${x}</button>`;
 const field=(id,l,v,type)=>`<label for="${id}">${l}</label><input id="${id}" value="${esc(v)}" ${type==='text'?'':'inputmode="numeric"'} data-k="${id}">`;
 const chips=(key,list)=>grid(list.map(o=>`<button type="button" class="chip" aria-pressed="${form[key]===o}" ${act(()=>{form[key]=o;render()})}>${o}</button>`).join(''),list.length);
@@ -116,29 +122,35 @@ function docState(label,date){const d=daysTo(date);return card(row('doc',label,d
 const busy=(f,id,r)=>db.requests.some(o=>o!==r&&o[f]===id&&(o.status==='started'||(o.status==='approved'&&o.day===r.day&&o.time===r.time)));
 
 const S={
-login:()=>['خودرو و راننده','نسخه دمو، حفاظت محیط زیست',
-  '<h2>من کی هستم؟</h2>'+grid(Object.entries(ROLES).map(([k,t])=>tile(t,k==='driver'?'car':k==='fleet'?'tool':k==='manager'?'ok':'user',()=>{db.role=k;save();home()})).join(''))
-  +empty('در نسخه اصلی، ورود با شماره موبایل و کد پیامکی است.')
+login:()=>['','',
+  `<div class="welcome">${ico('car')}<h3>خودرو و راننده</h3><p>سامانه خودروهای اداره حفاظت محیط زیست</p></div>`
+  +'<h2>با چه نقشی وارد می‌شوید؟</h2>'+list([['driver','راننده','مأموریت‌ها و ماشین من','car',G],['staff','کارمند','درخواست خودرو','user',BLUE],['manager','مدیر','تأیید درخواست‌ها و هشدارها','ok',AMB],['fleet','مسئول نقلیه','خودروها، رانندگان و تعمیرات','tool',RED]]
+    .map(([k,t,d,i,c])=>item(row(i,t,d,c),()=>{db.role=k;save();home()})).join(''))
+  +empty('نسخه دمو. ورود پیامکی در نسخه اصلی اضافه می‌شود.')
   +btn('شروع دوباره دمو','x',()=>{if(confirm('همه اطلاعات دمو پاک شود؟')){db=seed();save();checkReminders();render();toast('دمو از نو شروع شد')}},RED,true)],
 
 home(){
-  const r=db.role,bell=btn(`اعلان‌ها (${fa(db.notes.length)})`,'bell',()=>go('notes'),BLUE,true);
-  if(r==='driver'){const v=myVehicle(),m=db.requests.filter(q=>q.driver===ME&&['approved','started'].includes(q.status));
-    return ['سلام، '+esc(drv(ME).name),v?'خودرو: '+esc(v.name):'بدون خودرو',
-    (m.length?m.map(q=>link(reqLine(q),()=>go('mission',{id:q.id}))).join(''):empty('مأموریتی ندارید'))
-    +grid(tile('سوخت','fuel',()=>go('expense',{type:'سوخت'}),BLUE)+tile('خرابی ماشین','tool',()=>go('expense',{type:'تعمیر'}),AMB)+tile('وضعیت ماشین','car',()=>go('health',{id:v&&v.id}))+tile('مدارک و جریمه','doc',()=>go('docs')))
-    +bell+btn('تصادف یا اتفاق فوری','phone',()=>go('accident'),RED)]}
-  if(r==='staff')return ['کارمند','درخواست خودرو',btn('درخواست خودرو جدید','car',()=>go('request'))+'<h2>درخواست‌های من</h2>'
+  const r=db.role;
+  if(r==='driver'){const v=myVehicle(),m=db.requests.filter(q=>q.driver===ME&&['approved','started'].includes(q.status)),q=m.find(x=>x.status==='started')||m[0];
+    const hero=q?`<div class="hero"><div><div class="k">${q.status==='started'?'در حال مأموریت':'مأموریت بعدی'}</div><h3>${esc(q.place)}</h3><p>${jdate(q.day)}، ${q.time}، ${q.count} نفر همراه</p></div>${btn(q.status==='started'?'پایان مأموریت':'دیدن و شروع','car',()=>go('mission',{id:q.id}))}</div>`
+      :'<div class="hero"><div><div class="k">امروز</div><h3>مأموریتی ندارید</h3></div></div>';
+    let car='';
+    if(v){const sts=Object.keys(PARTS).map(k=>({k,st:partState(v,k)})),worst=[...sts].sort((a,b)=>b.st.s-a.st.s)[0];
+      car=`<button type="button" class="card car" ${act(()=>go('health',{id:v.id}))}><div class="between"><b>${esc(v.name)}</b><span class="plate">${esc(v.plate.replace(' (نمونه)',''))}</span></div><div class="km">${fa(v.km)}<small>کیلومتر</small></div><div class="segs">${sts.map(x=>`<i style="--c:${x.st.c}"></i>`).join('')}</div>${worst.st.s?row(PARTS[worst.k][1],PARTS[worst.k][0],worst.st.text,worst.st.c,worst.st.tag):row('ok','همه قطعات خوب است','')}</button>`}
+    return ['سلام، '+esc(drv(ME).name),jdate(iso(0)),hero
+      +m.filter(x=>x!==q).map(x=>list(item(reqLine(x),()=>go('mission',{id:x.id})))).join('')+car+'<h2>ثبت کنید</h2>'
+      +grid(tile('سوخت','fuel',()=>go('expense',{type:'سوخت'}),BLUE)+tile('خرابی','tool',()=>go('expense',{type:'تعمیر'}),AMB)+tile('بازدید','ok',()=>go('check',{id:v&&v.id})),3)
+      +btn('تصادف یا اتفاق فوری','phone',()=>go('accident'),RED)]}
+  if(r==='staff')return ['کارمند',jdate(iso(0)),`<div class="hero"><div><div class="k">برای مأموریت اداری</div><h3>خودرو لازم دارید؟</h3></div>${btn('درخواست خودرو جدید','car',()=>go('request'))}</div><h2>درخواست‌های من</h2>`
     +(db.requests.map(q=>card(reqLine(q)+(['pending','approved'].includes(q.status)?btn('لغو','x',()=>{if(confirm('درخواست لغو شود؟')){q.status='cancelled';notify('درخواست لغو شد: '+q.place);save();render()}},RED,true):''))).reverse().join('')||empty('درخواستی نیست'))];
   const pend=db.requests.filter(q=>q.status==='pending');
   const alerts=[];db.vehicles.forEach(v=>Object.keys(PARTS).forEach(k=>{const st=partState(v,k);if(st.s)alerts.push({v,k,st})}));
   alerts.sort((a,b)=>b.st.s-a.st.s);
   const count=s=>db.vehicles.filter(v=>v.status===s).length;
-  return [r==='manager'?'مدیر':'مسئول نقلیه','وضعیت امروز',
-    grid([['free','آماده',G],['mission','در مأموریت',BLUE],['repair','تعمیرگاه',AMB]].map(([s,t,c])=>`<div class="card"><div class="big" style="color:${c}">${fa(count(s))}</div><div class="mut">${t}</div></div>`).join(''),3)
-    +(pend.length?'<h2>منتظر تأیید</h2>'+pend.map(q=>link(reqLine(q),()=>go('approve',{id:q.id}))).join(''):'')
-    +'<h2>نیاز به رسیدگی</h2>'+(alerts.map(a=>link(row(PARTS[a.k][1],esc(a.v.name)+'، '+PARTS[a.k][0],a.st.text,a.st.c,a.st.tag),()=>go('part',{id:a.v.id,k:a.k}))).join('')||empty('همه چیز خوب است'))
-    +grid(tile('خودروها','car',()=>go('vehicles'))+tile('رانندگان','user',()=>go('drivers'))+tile('گزارش ماه','doc',()=>go('report'),BLUE)+tile('اعلان‌ها','bell',()=>go('notes'),BLUE))];
+  return [r==='manager'?'مدیر':'مسئول نقلیه',jdate(iso(0)),
+    `<div class="hero"><div class="k">وضعیت ناوگان</div><div class="stats">${[['free','آماده'],['mission','در مأموریت'],['repair','تعمیرگاه']].map(([s,t])=>`<div><b>${fa(count(s))}</b><span>${t}</span></div>`).join('')}</div></div>`
+    +(pend.length?'<h2>منتظر تأیید شما</h2>'+list(pend.map(q=>item(reqLine(q),()=>go('approve',{id:q.id}))).join('')):'')
+    +'<h2>نیاز به رسیدگی</h2>'+(list(alerts.map(a=>item(row(PARTS[a.k][1],PARTS[a.k][0]+'، '+esc(a.v.name),a.st.text,a.st.c,a.st.tag),()=>go('part',{id:a.v.id,k:a.k}))).join(''))||empty('همه چیز خوب است'))];
 },
 
 notes:()=>['اعلان‌ها','',db.notes.map(n=>card(row('bell',esc(n.text),jdate(n.date),BLUE))).join('')||empty('اعلانی نیست')],
@@ -193,7 +205,7 @@ expense(p){
 health(p){
   const v=veh(p.id);if(!v)return ['وضعیت ماشین','',empty('خودرویی نیست')];
   return ['وضعیت ماشین',esc(v.name),`<div class="card"><div class="mut">کیلومتر فعلی</div><div class="big">${fa(v.km)}</div></div>`
-    +Object.keys(PARTS).map(k=>{const st=partState(v,k);return link(row(PARTS[k][1],PARTS[k][0],st.text,st.c,st.tag),()=>go('part',{id:v.id,k}))}).join('')
+    +'<h2>قطعات</h2>'+list(Object.keys(PARTS).map(k=>{const st=partState(v,k),q=v.parts[k],pct=Math.min(100,Math.max(4,Math.round((v.km-q.lastKm)/q.everyKm*100)));return item(row(PARTS[k][1],PARTS[k][0],st.text,st.c,st.tag,pct),()=>go('part',{id:v.id,k}))}).join(''))+'<h2>مدارک</h2>'
     +docState('بیمه',v.ins)+docState('معاینه فنی',v.insp)+btn('بازدید ماشین','ok',()=>go('check',{id:v.id}))];
 },
 
@@ -281,11 +293,26 @@ report(){
 }
 };
 
+function tab(s){form={};stack=[{s:'login'},{s:'home'}];if(s!=='home')stack.push({s,tab:true});render();scrollTo(0,0)}
+function navBar(cur){
+  const r=db.role,v=r==='driver'&&myVehicle();
+  const tabs=r==='driver'?[['home','خانه','home'],['health','ماشین من','car'],['docs','مدارک','doc'],['notes','اعلان‌ها','bell']]
+    :r==='staff'?[['home','خانه','home'],['notes','اعلان‌ها','bell']]
+    :[['home','خانه','home'],['vehicles','خودروها','car'],['drivers','رانندگان','user'],['report','گزارش','doc'],['notes','اعلان‌ها','bell']];
+  if(!tabs.some(t=>t[0]===cur))return '';
+  return '<nav>'+tabs.map(([s,t,i])=>`<button type="button" ${s===cur?'aria-current="page"':''} ${act(()=>{tab(s);if(s==='health'){stack[stack.length-1].id=v&&v.id;render()}})}><span class="i">${ic(i)}</span>${t}${s==='notes'&&db.notes.length?`<em>${fa(db.notes.length)}</em>`:''}</button>`).join('')+'</nav>';
+}
 function render(){
   const y=scrollY;acts=[];
-  const p=stack[stack.length-1],[title,sub,body]=S[p.s](p);
-  const nav=stack.length>1?`<button type="button" aria-label="برگشت" ${act(back)}>${ic('back')}</button>`:'';
-  document.getElementById('app').innerHTML=`<header>${nav}<div><h1>${title}</h1><small>${sub}</small></div><button type="button" ${act(speak)}>${ic('spk')}<span>بشنو</span></button></header><main>${body}</main>`;
+  const p=stack[stack.length-1];
+  if(p.s==='health'&&p.id===undefined){const v=myVehicle();p.id=v&&v.id}
+  const [title,sub,body]=S[p.s](p);
+  const main=p.s==='home'||p.tab||(p.s==='health'&&db.role==='driver');
+  const bar=p.s==='login'?'':main?navBar(p.s):'';
+  const lead=p.s==='home'?`<button type="button" class="ib" ${act(()=>{stack=[{s:'login'}];form={};render()})}>${ic('user')}<span>خروج</span></button>`
+    :stack.length>1&&!p.tab?`<button type="button" class="ib" aria-label="برگشت" ${act(back)}>${ic('back')}</button>`:'';
+  const top=p.s==='login'?'':`<header>${lead}<div><h1>${title}</h1><small>${sub}</small></div><button type="button" class="ib" ${act(speak)}>${ic('spk')}<span>بشنو</span></button></header>`;
+  document.getElementById('app').innerHTML=top+`<main class="${bar?'nav':''}">${body}</main>`+bar;
   scrollTo(0,y);
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)acts[+b.dataset.a]()});
